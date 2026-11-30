@@ -41,6 +41,7 @@ fetch() { test -f "build/windows/deps/$1" || curl -L --fail "$2" -o "build/windo
 fetch sdl.tar.gz https://www.libsdl.org/release/SDL2-devel-2.32.10-mingw.tar.gz
 fetch soapy.tar.gz https://codeload.github.com/pothosware/SoapySDR/tar.gz/refs/tags/soapy-sdr-0.8.1
 fetch soapyhackrf.tar.gz https://codeload.github.com/pothosware/SoapyHackRF/tar.gz/refs/tags/soapy-hackrf-0.3.4
+fetch soapysdrplay.tar.gz https://codeload.github.com/pothosware/SoapySDRPlay3/tar.gz/48bd8b41072534018de1d74deb3dea5874d9e0e0
 fetch hackrf.tar.gz https://codeload.github.com/greatscottgadgets/hackrf/tar.gz/refs/tags/v2024.02.1
 fetch iio.tar.gz https://codeload.github.com/analogdevicesinc/libiio/tar.gz/refs/tags/v0.26
 fetch fftw.tar.gz https://www.fftw.org/fftw-3.3.10.tar.gz
@@ -58,6 +59,8 @@ p.write_text(p.read_text().replace('<Windows.h>','<windows.h>'))
 PY
 stage='building Windows dependencies'
 bash scripts/windows/build-deps.sh
+stage='building SoapySDRPlay3 with the SDRplay API 3.15 SDK headers'
+python3 scripts/windows/build-sdrplay.py --api-include "${SDRPLAY_API_INCLUDE:-/usr/local/include}"
 stage='compiling the Windows receiver'
 bash scripts/windows/compile.sh
 stage='packaging DLLs, fonts and licenses'

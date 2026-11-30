@@ -9,7 +9,7 @@ typedef struct {
     int light_stacking;
     int audio_source, audio_muted, audio_swap;
     char my_call[17], my_locator[11];
-    char strings[9][1024];
+    char strings[10][1024];
     char profile_base[4096]; /* Main configuration path, not serialized. */
     int load_profiles, reopen_menu;
 } Settings;
@@ -18,6 +18,10 @@ size_t settings_default_rx_block(const char *mode);
 static inline double settings_min_rate(const char *mode)
 {
     return mode && !strcmp(mode,"pluto")?5e6:8e6;
+}
+static inline int rsp2_antenna_valid(const char *v)
+{
+    return !strcmp(v,"Antenna A") || !strcmp(v,"Antenna B") || !strcmp(v,"Hi-Z");
 }
 const char *settings_hardware_rate_hint(unsigned index);
 int settings_load(Settings *s, const char *path, int required);

@@ -11,7 +11,7 @@
 /* Interleaved float32 I,Q, matching UHD fc32 and Soapy CF32. */
 typedef struct { float i, q; } IQ;
 typedef struct {
-    const char *mode, *args, *images, *antenna, *ref, *file, *snapshot;
+    const char *mode, *args, *images, *antenna, *rsp2_antenna, *ref, *file, *snapshot;
     double lo; /* Display frequency = SDR frequency + external converter LO. */
     double rate, frequency, bandwidth, if_bandwidth, gain, deviation, seconds, line_hz;
     size_t channel, rx_block;

@@ -17,13 +17,13 @@ gevonden. De Windows-verpakkingsscripts gebruiken Fedora-paden en RPM-pakketten.
 1. Pak de volledige Windows x64-ZIP uit naar een gewone map.
 2. Installeer zo nodig de USB-driver volgens `LEESMIJ.txt` in de ZIP.
 3. Start `atv-rx.exe`. Kies **W + Enter** voor de instellingen en daarna
-   **2** voor HackRF of **3** voor PlutoSDR.
+   **2** voor HackRF, **3** voor PlutoSDR of **4** voor SDRplay.
 4. Stel de ontvangst en geluidsuitgang in. Druk tijdens ontvangst op **W**
    om de instellingen te bewaren.
 
-Laat de DLL's, `modules` en `font.ttf` bij het programma staan. De doelplatforms
+Laat de DLL's, `modules`, `sdrplay` en `font.ttf` bij het programma staan. De doelplatforms
 zijn Windows 10 vanaf 1903 en Windows 11, x64. B210/UHD is niet meegebouwd.
-SDRplay vereist extra installatie; zie de [README](README.md#sdrplay-rsp1b-experimental).
+SDRplay vereist extra installatie; zie de [README](README.md#sdrplay-experimental).
 
 ## Linux compileren
 
@@ -168,8 +168,8 @@ make bench
   `--uhd-images-dir /pad/naar/images`. Standaard zoekt de ontvanger in
   `uhd-images/` ten opzichte van de huidige werkmap. Voor de beschreven Kintex-7-kloon zijn
   andere images nodig dan voor een standaard Ettus B210.
-- **SDRplay:** installeer de officiële API en SoapySDRPlay3 apart;
-  zie de [SDRplay-instructies](README.md#sdrplay-rsp1b-experimental).
+- **SDRplay:** installeer de officiële API en op Linux ook SoapySDRPlay3;
+  zie de [SDRplay-instructies](README.md#sdrplay-experimental).
 
 Er is geen `make install`-doel. Je kunt het programma vanuit `build/` blijven
 starten. Optioneel installeer je alleen de ontvanger in je eigen gebruikersmap:
@@ -207,6 +207,10 @@ Gebruik Python 3.12 of nieuwer. De verpakking leest ook licentiebestanden en
 RPM-versies uit deze pakketten. De native Linux-ontwikkelpakketten uit de
 vorige sectie zijn niet nodig om uitsluitend de Windows-build te maken.
 
+Installeer op de bouwmachine de C-headers uit de SDRplay API 3.15 SDK.
+Het bouwscript zoekt in `/usr/local/include`. Stel `SDRPLAY_API_INCLUDE` in
+als de headers elders staan. De Windows-gebruiker installeert de leveranciers-API en USB-driver.
+
 ### 2. Bouwen en verpakken
 
 ```sh
@@ -215,7 +219,7 @@ make windows
 
 Dit voert achtereenvolgens het downloaden, controleren, bouwen, verzamelen
 van DLL's en maken van de ZIP uit. SDL2 wordt als MinGW-pakket opgehaald;
-SoapySDR, SoapyHackRF, libhackrf, libiio en FFTW worden vanuit de vastgelegde
+SoapySDR, SoapyHackRF, SoapySDRPlay3, libhackrf, libiio en FFTW worden vanuit de vastgelegde
 bronnen gebouwd. De build gebruikt intern maximaal acht parallelle bouwtaken.
 
 Uitvoer:
@@ -227,8 +231,8 @@ Uitvoer:
 | `build/windows/atv-receiver-windows-x64/` | Uitgepakte distributiemap |
 | `build/windows/BUILD-INFO.txt` | Bouwinformatie; momenteel buiten de ZIP |
 
-De Windows-build bevat de ontvanger met PlutoSDR- en HackRF-ondersteuning,
-beeld en geluid. `atv-tx`, `atv-eval`, UHD/B210 en SoapySDRPlay3 worden niet
+De Windows-build bevat de ontvanger met ondersteuning voor PlutoSDR, HackRF en SDRplay,
+beeld en geluid. `atv-tx`, `atv-eval` en UHD/B210 worden niet
 meegeleverd. De verpakking stopt als een benodigde DLL niet gevonden wordt.
 
 ### 3. Windows-tests bouwen en uitvoeren (alleen met lokale testbroncode)

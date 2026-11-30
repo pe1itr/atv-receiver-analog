@@ -159,8 +159,8 @@ test-fm-math: build/test-fm-math
 	./build/test-fm-math
 test: test-fm-math
 
-build/test-sdrplay: tests/test_sdrplay.c src/source.c src/settings.h src/source_pluto.c src/source_pluto.h src/rx_queue.c src/rx_queue.h src/dsp.c src/pal.c src/pal.h src/atv.h | build
-	$(CC) $(CPPFLAGS) $(CFLAGS) -DATV_NO_UHD tests/test_sdrplay.c src/source_pluto.c src/rx_queue.c src/dsp.c src/pal.c -o $@ $(LDLIBS)
+build/test-sdrplay: scripts/test_sdrplay.c src/source.c src/settings.h src/source_pluto.c src/source_pluto.h src/rx_queue.c src/rx_queue.h src/dsp.c src/pal.c src/pal.h src/atv.h | build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -DATV_NO_UHD scripts/test_sdrplay.c src/source_pluto.c src/rx_queue.c src/dsp.c src/pal.c -o $@ $(LDLIBS)
 .PHONY: test-sdrplay
 test-sdrplay: build/test-sdrplay
 	./build/test-sdrplay

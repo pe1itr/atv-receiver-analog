@@ -2,13 +2,13 @@ FM ATV - Windows 10/11 x64
 
 STARTEN
 1. Pak de hele ZIP uit naar een gewone map.
-2. Sluit de PlutoSDR of HackRF aan en dubbelklik op atv-rx.exe.
-3. Kies W + Enter, daarna 2 voor HackRF of 3 voor PlutoSDR.
+2. Sluit de PlutoSDR, HackRF of SDRplay aan en dubbelklik op atv-rx.exe.
+3. Kies W + Enter, daarna 2 voor HackRF, 3 voor PlutoSDR of 4 voor SDRplay.
    Enter slaat de wizard over en gebruikt de bewaarde instellingen.
    Zonder bewaarde instellingen start de demo.
 4. Druk tijdens ontvangst op W om instellingen te bewaren.
 
-Laat de DLL's, modules en font.ttf bij het programma staan.
+Laat de DLL's, modules, sdrplay en font.ttf bij het programma staan.
 In licenses staan de licentieteksten van meegeleverde onderdelen.
 
 USB-DRIVER (eenmalig installeren indien nodig)
@@ -38,5 +38,6 @@ Configuratie (atv-rx.conf) en log (atv-rx.log) staan in:
 Stuur bij een probleem het log mee, met de gebruikte SDR en samplerate.
 Het log wordt bij elke start vervangen.
 
-Dit pakket ondersteunt PlutoSDR en HackRF. B210 is niet inbegrepen.
-SDRplay vereist extra software; zie de README in de projectrepository.
+Dit pakket ondersteunt PlutoSDR, HackRF en SDRplay RSP1A/RSP1B/RSP2. B210 is niet inbegrepen.
+Installeer voor SDRplay de Hardware API 3.15 (x64) en USB-driver via
+https://sdrplay.com/hardware-api/. Laat de map sdrplay naast atv-rx.exe staan.

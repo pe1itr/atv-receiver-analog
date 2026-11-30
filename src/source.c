@@ -2,9 +2,11 @@
 #include "rx_queue.h"
 #include "source_pluto.h"
 #include "settings.h"
+#include "driver_status.h"
 #include <SoapySDR/Device.h>
 #include <SoapySDR/Formats.h>
 #include <SoapySDR/Errors.h>
+#include <SoapySDR/Modules.h>
 #ifndef ATV_NO_UHD
 #include <uhd.h>
 #endif
@@ -35,7 +37,7 @@ struct Source {
     FILE *file;
     uint64_t tick;
     double phase;
-    int started;
+    int started, reported_first_iq;
     IQ *demo;
     size_t demo_length, demo_pos;
     double demo_rotation, demo_step;
@@ -89,6 +91,7 @@ static int tune_now(Source *s, double *hz, double *gain)
             double reduction=59-round(fmin(39,fmax(0,*gain)));
             S(SoapySDRDevice_setGainElement(s->soapy, SOAPY_SDR_RX, 0, "IFGR", reduction));
             *gain=59-SoapySDRDevice_getGainElement(s->soapy, SOAPY_SDR_RX, 0, "IFGR");
+            S(SoapySDRDevice_lastStatus());
         } else if(!strcmp(s->c->mode,"hackrf")) {
             /* Bypass Soapy's total-gain distribution. Keep VGA and RF amp
              * independent; only the LNA follows the receiver gain control. */
@@ -108,6 +111,7 @@ static int tune_now(Source *s, double *hz, double *gain)
             *gain = SoapySDRDevice_getGain(s->soapy, SOAPY_SDR_RX, s->c->channel);
         }
         *hz = SoapySDRDevice_getFrequency(s->soapy, SOAPY_SDR_RX, s->c->channel);
+        S(SoapySDRDevice_lastStatus());
     }
     return 0;
 fail: return -1;
@@ -126,6 +130,20 @@ int source_tune(Source *s, double *hz, double *gain)
     if(s->u && s->queue) return rx_queue_control_live(s->queue,tune_control,&t);
     return s->queue ? rx_queue_control(s->queue,tune_control,&t) : tune_now(s,hz,gain);
 }
+#ifndef _WIN32
+static void report_sdrplay_module(void)
+{
+    size_t count=0;
+    char **modules=SoapySDR_listModules(&count);
+    for(size_t i=0;i<count;i++) {
+        SoapySDRKwargs result=SoapySDR_getLoaderResult(modules[i]);
+        const char *status=SoapySDRKwargs_get(&result,"sdrplay");
+        if(status && !*status) fprintf(stderr,"Loaded %s\n",modules[i]);
+        SoapySDRKwargs_clear(&result);
+    }
+    SoapySDRStrings_clear(&modules,count);
+}
+#endif
 Source *source_open(Config *c)
 {
     Source *s = calloc(1, sizeof(*s));
@@ -189,16 +207,38 @@ Source *source_open(Config *c)
         if(!s->pluto) goto fail;
     } else {
         if(rsp) {
+#ifdef _WIN32
+            if(!windows_sdrplay_module(1)) goto fail;
+#endif
             SoapySDRKwargs args=SoapySDRKwargs_fromString(c->args);
             SoapySDRKwargs_set(&args,"driver","sdrplay");
             s->soapy=SoapySDRDevice_make(&args);
             SoapySDRKwargs_clear(&args);
         } else s->soapy = SoapySDRDevice_makeStrArgs(*c->args ? c->args : "driver=hackrf");
         if (!s->soapy) { fprintf(stderr, "Soapy: %s%s\n", SoapySDRDevice_lastError(), rsp?"; install SDRplay API 3.15+ and SoapySDRPlay3; check API service and USB connection":""); goto fail; }
+        if(rsp) {
+#ifndef _WIN32
+            report_sdrplay_module();
+#endif
+            char *model=SoapySDRDevice_getHardwareKey(s->soapy);
+            int rsp2=model && !strcmp(model,"RSP2");
+            int supported=rsp2 || (model && (!strcmp(model,"RSP1A") || !strcmp(model,"RSP1B")));
+            fprintf(stderr,"SoapySDRPlay3: detected %s\n",model?model:"unknown");
+            SoapySDR_free(model);
+            if(!supported) { fprintf(stderr,"Expected RSP1A, RSP1B or RSP2/RSP2pro; check serial selection\n"); goto fail; }
+            if(rsp2) {
+                const char *antenna=c->rsp2_antenna && *c->rsp2_antenna?c->rsp2_antenna:"Antenna A";
+                if(!rsp2_antenna_valid(antenna)) { fprintf(stderr,"Invalid RSP2 antenna: %s\n",antenna); goto fail; }
+                S(SoapySDRDevice_setAntenna(s->soapy,SOAPY_SDR_RX,0,antenna));
+                fprintf(stderr,"RSP2 input: %s\n",antenna);
+            }
+        }
         S(SoapySDRDevice_setSampleRate(s->soapy, SOAPY_SDR_RX, c->channel, c->rate));
         c->rate = SoapySDRDevice_getSampleRate(s->soapy, SOAPY_SDR_RX, c->channel);
+        S(SoapySDRDevice_lastStatus());
         S(SoapySDRDevice_setBandwidth(s->soapy, SOAPY_SDR_RX, c->channel, c->bandwidth));
         c->bandwidth = SoapySDRDevice_getBandwidth(s->soapy, SOAPY_SDR_RX, c->channel);
+        S(SoapySDRDevice_lastStatus());
         if(rsp) {
             S(SoapySDRDevice_setGainMode(s->soapy, SOAPY_SDR_RX, 0, false));
             S(SoapySDRDevice_setGainElement(s->soapy, SOAPY_SDR_RX, 0, "RFGR", 0));
@@ -263,6 +303,10 @@ static int hardware_read(void *opaque, IQ *iq, size_t n)
         if (got == SOAPY_SDR_TIMEOUT) return 0;
         if (got == SOAPY_SDR_OVERFLOW) return -2;
         if (got < 0) { fprintf(stderr, "RX: %s\n", SoapySDR_errToStr(got)); return -1; }
+        if(got>0 && !s->reported_first_iq && !strcmp(s->c->mode,"sdrplay")) {
+            fprintf(stderr,"SDRplay first CF32 block: %d samples\n",got);
+            s->reported_first_iq=1;
+        }
         return got;
     }
     return -1;

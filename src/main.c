@@ -540,7 +540,7 @@ static int frequency_input_event(FrequencyInput *input, App *a, const SDL_Event 
             if(!parse_frequency(input->value,a->c.lo,&hz))
                 input->error="INVALID MHZ: CHECK VALUE AND CONVERTER LO";
             else if(a->c.mode && !strcmp(a->c.mode,"sdrplay") && (hz<1000 || hz>2e9))
-                input->error="RSP1B: SDR FREQUENCY MUST BE 0.001..2000 MHZ; CHECK LO";
+                input->error="SDRplay: SDR FREQUENCY MUST BE 0.001..2000 MHZ; CHECK LO";
             else {
                 SDL_LockMutex(a->mutex);
                 a->requested_hz=hz; afc_manual_tune(a); a->command|=1;
@@ -1728,7 +1728,7 @@ static void draw_wizard(SDL_Renderer *r,const SettingsPrompt *q,const char *inpu
     SDL_SetRenderDrawColor(r,235,240,245,255);
     text(r,40,120,q->title,3);
     if(q->kind==SETTINGS_HARDWARE && drivers) {
-        static const char *names[]={"1. B210", "2. HackRF", "3. PlutoSDR", "4. RSP1B"};
+        static const char *names[]={"1. B210", "2. HackRF", "3. PlutoSDR", "4. SDRplay"};
         static const char *backends[]={"UHD", "SoapyHackRF", "libiio", "SoapySDRPlay3"};
         for(int i=0;i<4;++i) {
             int y=190+i*46;
@@ -2256,7 +2256,7 @@ static void help(void)
     puts("FM-ATV PAL receiver (C)\n"
          "  --demo                 synthetic FM IQ (default; no hardware)\n"
          "  --b210                 OpenSourceSDRLab Kintex-7 via UHD C API\n"
-         "  --sdrplay              SDRplay RSP1B via SoapySDRPlay3 (8 <= rate < 10 MS/s)\n"
+         "  --sdrplay              SDRplay RSP1A/RSP1B/RSP2 via SoapySDRPlay3 (8 <= rate < 10 MS/s)\n"
          "  --hackrf               HackRF via SoapySDR\n"
          "  --pluto                Pluto / AD9361 via libiio (RX1)\n"
          "  --pluto-uri URI        USB auto-select by default; usb:... or ip:192.168.2.1\n"
@@ -2264,6 +2264,7 @@ static void help(void)
          "  --loop                 repeat IQ file until stopped\n"
          "  --args ARGS            UHD args / Soapy device selection\n"
          "  --uhd-images-dir DIR   clone firmware + FPGA directory\n"
+         "  --rsp2-antenna NAME      Antenna A (default), Antenna B or Hi-Z\n"
          "  --antenna NAME         UHD antenna (default TX/RX = TRX1)\n"
          "  --channel N            RX channel (default 0)\n"
          "  --ref SOURCE           UHD reference (default internal)\n"
@@ -2359,7 +2360,7 @@ static int atv_main(int argc, char **argv)
     a->if_power_dbfs=NAN;
     a->c = (Config){.mode="demo", .args="", .video_deemphasis=1, .images=ATV_DEFAULT_IMAGES,
         .status_bind="127.0.0.1", .status_port=8765,
-        .antenna="TX/RX", .ref="internal", .rate=20e6, .frequency=1252e6, .bandwidth=18e6, .gain=30, .hackrf_vga=12, .hackrf_amp=1, .deviation=4e6, .if_bandwidth=18e6, .line_hz=15625, .rx_block=0, .record_seconds=3, .alignment_bandwidth=3200000};
+        .antenna="TX/RX", .rsp2_antenna="Antenna A", .ref="internal", .rate=20e6, .frequency=1252e6, .bandwidth=18e6, .gain=30, .hackrf_vga=12, .hackrf_amp=1, .deviation=4e6, .if_bandwidth=18e6, .line_hz=15625, .rx_block=0, .record_seconds=3, .alignment_bandwidth=3200000};
     char config_path[4096];
 #ifdef _WIN32
     char *pref=SDL_GetPrefPath("PE1ITR","ATV Receiver");
@@ -2391,6 +2392,7 @@ static int atv_main(int argc, char **argv)
     settings.load_profiles=load_config;
     apply_settings(a,&settings);
     int rolling=settings.rolling, explicit_nicam=0, explicit_invert=0;
+    int explicit_rate=0, explicit_bw=0, explicit_if=0;
     for (int j = 1; j < argc; ++j) {
         const char *o = argv[j];
         if (!strcmp(o,"--no-config") || !strcmp(o,"--no-wizard") || !strcmp(o,"--wizard") || !strcmp(o,"--terminal-wizard")) continue;
@@ -2427,6 +2429,7 @@ static int atv_main(int argc, char **argv)
         }
         else if (!strcmp(o,"--pluto-uri")) a->c.pluto_uri=v;
         else if (!strcmp(o,"--uhd-images-dir")) a->c.images=v;
+        else if (!strcmp(o,"--rsp2-antenna")) a->c.rsp2_antenna=v;
         else if (!strcmp(o,"--antenna")) a->c.antenna=v;
         else if (!strcmp(o,"--snapshot")) a->c.snapshot=v;
         else if (!strcmp(o,"--record")) a->c.record=v;
@@ -2435,7 +2438,7 @@ static int atv_main(int argc, char **argv)
         else if (!strcmp(o,"--file")) { a->c.file=v; a->c.mode="file"; }
         else if (!strcmp(o,"--frequency")) a->c.frequency=number(v);
         else if (!strcmp(o,"--lo")) a->c.lo=number(v);
-        else if (!strcmp(o,"--rate")) a->c.rate=number(v);
+        else if (!strcmp(o,"--rate")) { a->c.rate=number(v); explicit_rate=1; }
         else if (!strcmp(o,"--rx-block")) {
             double n=number(v);
             if(n<2048 || n>1048576 || floor(n)!=n) {
@@ -2443,8 +2446,8 @@ static int atv_main(int argc, char **argv)
             }
             a->c.rx_block=(size_t)n;
         }
-        else if (!strcmp(o,"--bandwidth")) a->c.bandwidth=number(v);
-        else if (!strcmp(o,"--if-bandwidth")) a->c.if_bandwidth=number(v);
+        else if (!strcmp(o,"--bandwidth")) { a->c.bandwidth=number(v); explicit_bw=1; }
+        else if (!strcmp(o,"--if-bandwidth")) { a->c.if_bandwidth=number(v); explicit_if=1; }
         else if (!strcmp(o,"--alignment-bandwidth")) a->c.alignment_bandwidth=number(v);
         else if (!strcmp(o,"--line-hz")) a->c.line_hz=number(v);
         else if (!strcmp(o,"--fm-mode")) {
@@ -2473,6 +2476,11 @@ static int atv_main(int argc, char **argv)
             double ch = number(v); if (ch < 0 || ch > 1 || floor(ch) != ch) { free(a); return 2; }
             a->c.channel=(size_t)ch;
         } else { fprintf(stderr,"Unknown option: %s\n",o); free(a); return 2; }
+    }
+    if(!strcmp(a->c.mode,"sdrplay") && strcmp(settings.c.mode,"sdrplay")) {
+        if(!explicit_rate) a->c.rate=8e6;
+        if(!explicit_bw) a->c.bandwidth=8e6;
+        if(!explicit_if) a->c.if_bandwidth=8e6;
     }
     if(!a->c.rx_block) a->c.rx_block=settings_default_rx_block(a->c.mode);
 configure_receiver:
@@ -2797,7 +2805,7 @@ configure_receiver:
         int settings_x=20+(int)strlen(buf)*24+24;
         const char *sdr_type=!strcmp(v->c.mode,"b210")?"B210":
             !strcmp(v->c.mode,"hackrf")?"HackRF":!strcmp(v->c.mode,"pluto")?"PlutoSDR":
-            !strcmp(v->c.mode,"sdrplay")?"SDRplay RSP1B":!strcmp(v->c.mode,"demo")?"Demo":
+            !strcmp(v->c.mode,"sdrplay")?"SDRplay":!strcmp(v->c.mode,"demo")?"Demo":
             !strcmp(v->c.mode,"file")?"File":v->c.mode;
         snprintf(buf,sizeof(buf),"SDR: %s  %s: %.0f dB  Samplerate: %.2f MS/s  BW: %.2f MHz",
             sdr_type,!strcmp(v->c.mode,"hackrf")?"LNA":"Gain",v->actual_gain,v->c.rate/1e6,v->c.bandwidth/1e6);

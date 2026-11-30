@@ -17,7 +17,11 @@ index={p.name.lower():p for d in reversed(search) for p in d.glob('*.dll')}
 system=set('advapi32.dll bcrypt.dll cfgmgr32.dll comctl32.dll comdlg32.dll crypt32.dll dinput8.dll dwmapi.dll gdi32.dll hid.dll imm32.dll iphlpapi.dll kernel32.dll msvcrt.dll ntdll.dll ole32.dll oleaut32.dll powrprof.dll psapi.dll rpcrt4.dll secur32.dll setupapi.dll shell32.dll shlwapi.dll user32.dll userenv.dll usp10.dll version.dll winmm.dll winspool.drv winusb.dll ws2_32.dll wsock32.dll wtsapi32.dll ucrtbase.dll'.split())
 (out/'modules').mkdir(exist_ok=True)
 shutil.copy2(build/'prefix/lib/SoapySDR/modules0.8/libHackRFSupport.dll',out/'modules')
-queue=[out/'atv-rx.exe',out/'modules/libHackRFSupport.dll']; seen=set()
+rsp=Path('sdrplay/sdrPlaySupport.dll')
+(out/rsp.parent).mkdir()
+rsp_src=build/'prefix/lib/SoapySDR/sdrplay'
+shutil.copy2(rsp_src/rsp.name,out/rsp)
+queue=[out/rsp,out/'atv-rx.exe',out/'modules/libHackRFSupport.dll']; seen=set()
 while queue:
  p=queue.pop()
  if p.name.lower() in seen:continue
@@ -25,6 +29,7 @@ while queue:
  data=subprocess.check_output(['x86_64-w64-mingw32-objdump','-p',str(p)],text=True)
  for name in re.findall(r'DLL Name: (\S+)',data):
   key=name.lower()
+  if p==out/rsp and key=="sdrplay_api.dll":continue
   if key in system or key.startswith(('api-ms-win-','ext-ms-win-')):continue
   if key not in index:raise SystemExit(f'Unresolved DLL: {name} (from {p.name})')
   dest=out/index[key].name
@@ -34,6 +39,7 @@ shutil.copy2('/usr/share/fonts/google-noto-vf/NotoSansMono[wght].ttf',out/'font.
 print('Bundled:',', '.join(sorted(seen)))
 # Include notices and build provenance.
 licenses=out/'licenses'; licenses.mkdir(exist_ok=True)
+shutil.copy2(rsp_src/'LICENSE.txt',licenses/'SoapySDRPlay3.txt')
 nicam_licenses=licenses/'nicam_core'
 nicam_licenses.mkdir(exist_ok=True)
 for name in ['LICENSE','ORIGIN.txt']:
@@ -63,7 +69,7 @@ info=f'FM-ATV Receiver {version} - Windows x64\nSource commit: {source_commit}\n
 info+='Build UTC: '+datetime.now(timezone.utc).isoformat()+'\n'
 info+='Built with scripts/windows/compile.sh and scripts/package-windows.py on Fedora 43.\n'
 info+='Dependencies prepared with scripts/build-windows.sh.\n'
-info+='SDL 2.32.10; SoapySDR 0.8.1; SoapyHackRF 0.3.4; HackRF 2024.02.1; libiio 0.26.\n'
+info+='SDL 2.32.10; SoapySDR 0.8.1; SoapyHackRF 0.3.4; SoapySDRPlay3 48bd8b41072534018de1d74deb3dea5874d9e0e0 (SDRplay API 3.15); HackRF 2024.02.1; libiio 0.26.\n'
 info+='FFTW 3.3.10 single precision with SSE2 (x64 baseline), built from source.\n'
 info+='Upstream source URLs and checksums are recorded in the project repository: scripts/build-windows.sh and scripts/windows/deps.sha256\n'
 info+='FreeType is used under the FreeType License; see licenses/mingw64-freetype/FTL.TXT.\n\n'+versions

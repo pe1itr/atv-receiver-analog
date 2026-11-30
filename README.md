@@ -38,15 +38,15 @@ laptop screens. Press **Alt+Enter** in either window to toggle full screen.
 2. Install the USB device driver if needed; see `LEESMIJ.txt` in the package
    for the driver links. This bundled guide is currently in Dutch.
 3. Run `atv-rx.exe`. Press **W + Enter** in the startup screen to configure
-   reception, then choose **2** for HackRF or **3** for PlutoSDR.
+   reception, then choose **2** for HackRF, **3** for PlutoSDR or **4** for SDRplay.
 4. Select the frequency, sample rate, video IF bandwidth and audio output.
 5. Press **W** during reception to save settings.
 
 Pressing **Enter** at startup uses saved settings. With no saved settings,
-it starts the demo. Keep all DLLs, the `modules` folder and `font.ttf` beside
+it starts the demo. Keep all DLLs, the `modules` and `sdrplay` folders and `font.ttf` beside
 the executable. **! (Shift+1)** opens the controls screen; **Q** or **Esc** exits.
 
-The Windows package includes HackRF and PlutoSDR support. UHD/B210 is not
+The Windows package includes HackRF, PlutoSDR and SDRplay support. UHD/B210 is not
 included. SDRplay needs additional software as described below. The package
 contains the receiver and its runtime dependencies, without test programs or
 IQ recordings.
@@ -150,7 +150,7 @@ is available in the Linux build, not in the current Windows package.
 | PlutoSDR / AD9361 | Optional libiio >= 0.23 and < 1.0 | Included; USB or network |
 | HackRF | SoapySDR and SoapyHackRF | Included |
 | B210 / described Kintex-7 clone | UHD and matching firmware/FPGA images | Not included |
-| SDRplay RSP1B | Experimental; install API and SoapySDRPlay3 separately | Experimental; install compatible API/module separately |
+| SDRplay RSP1A/RSP1B/RSP2 | Experimental; install API and SoapySDRPlay3 separately | Module included; install vendor API and USB driver |
 | IQ files and demo | Available | Available |
 
 | Feature | Minimum sample rate | Minimum video IF bandwidth |
@@ -171,7 +171,7 @@ For live weak-signal reception with stacking:
 | --- | --- |
 | PlutoSDR | PlutoSky and original ADALM-PLUTO: use 5–6 MS/s over USB in the tested setup |
 | HackRF and B210 | 8–10 MS/s |
-| SDRplay RSP1B | 8 to strictly below 10 MS/s; not tested on real hardware |
+| SDRplay RSP1A/RSP1B/RSP2 | 8 to strictly below 10 MS/s; not tested on real hardware |
 
 Supported settings do not guarantee continuous throughput. The computer, SDR,
 USB/network connection and signal bandwidth determine practical limits. On one
@@ -298,17 +298,20 @@ firmware is not included in this repository.
 Use `--args 'serial=YOUR_SERIAL'` to select a device and `--ref external` for
 an external reference.
 
-### SDRplay RSP1B (experimental)
+### SDRplay (experimental)
 
-This integration has **not been tested with a physical RSP1B**. Install the
-[SDRplay hardware API](https://sdrplay.com/hardware-api/) (3.15 or later) and
-[SoapySDRPlay3](https://github.com/pothosware/SoapySDRPlay3) with RSP1B support.
-The API, USB driver and Soapy module are separate installations.
+Hardware choice **4** or `--sdrplay` detects RSP1A, RSP1B and RSP2/RSP2pro.
+Install the [SDRplay Hardware API](https://sdrplay.com/hardware-api/) with the USB driver.
+The Windows x64 ZIP includes SoapySDRPlay3 built for API 3.15. Keep the
+`sdrplay` folder beside the EXE. On Linux, also install
+[SoapySDRPlay3](https://github.com/pothosware/SoapySDRPlay3) for the SoapySDR
+used by the receiver. The startup log reports the model, actual rate and
+bandwidth, and the first CF32 transfer.
 
 The application accepts **8 MS/s to strictly below 10 MS/s**, with at most
 **8 MHz analog bandwidth**. This enables monochrome reception and stacking;
 PAL color and audio decoding require higher rates. A wide FM-ATV signal may
-be distorted by the available bandwidth. The RSP1B tuning range is 1 kHz–2 GHz,
+be distorted by the available bandwidth. The supported tuning range is 1 kHz–2 GHz,
 so 2.3 GHz reception requires a converter.
 
 ```sh
@@ -319,9 +322,17 @@ so 2.3 GHz reception requires a converter.
 
 Gain controls 0–39 dB above minimum IF gain (`IFGR = 59 - gain`), with AGC off
 and RF/LNA state 0. This is not calibrated total RF gain. Use `--args serial=...`
-with multiple receivers. On Windows the module must match x64, SoapySDR ABI 0.8
-and the package's MinGW build; place it in `modules` with its dependencies
-available. The standard ZIP does not bundle this module.
+with multiple receivers. Choose the RSP2 input in the wizard or pass
+`--rsp2-antenna "Antenna B"`. The other choices are `Antenna A` (default)
+and `Hi-Z`. Existing `.sdrplay` profiles retain their gain convention.
+
+For the hardware-free acceptance test, run `make test-sdrplay` for model,
+antenna, gain, tuning and pause/resume checks. With the API 3.15 headers,
+Linux module and `make all tools` build available, run
+`python3 scripts/test_sdrplay_pipeline.py`. Add `--windows` after
+`make windows` to test the ZIP under Wine. Both tests inject the ATV test card
+at the vendor callback, check the recorded IQ and inspect the displayed image.
+Physical ATV reception at these settings still needs a receiver test.
 
 ## Controls layout
 
@@ -340,7 +351,7 @@ follow the logical layout.
 ## Configuration
 
 At startup, **W + Enter** enters the wizard; **Enter** uses the current settings.
-The hardware choices are 1 B210, 2 HackRF, 3 PlutoSDR and 4 SDRplay RSP1B.
+The hardware choices are 1 B210, 2 HackRF, 3 PlutoSDR and 4 SDRplay.
 `Installed` indicates available driver support, not a connected or verified SDR.
 After choosing an SDR, all its settings and current values appear together.
 Click a row or enter its number to edit it, then return to the overview.

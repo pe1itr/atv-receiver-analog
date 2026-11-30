@@ -14,7 +14,7 @@ typedef struct { const char *key; size_t offset; char type; double min,max; int 
 #define T(n) {#n,offsetof(Settings,n),'t',0,sizeof(((Settings *)0)->n),0}
 static const Field fields[]={
     S(mode,0), S(args,1), S(images,2), S(antenna,3), S(ref,4), S(file,5), S(pluto_uri,6), S(audio_output,7),
-    S(status_bind,8), C(status_enabled,'i',0,1), C(status_port,'i',1,65535),
+    S(status_bind,8), S(rsp2_antenna,9), C(status_enabled,'i',0,1), C(status_port,'i',1,65535),
     C(rate,'d',5e6,64e6), C(frequency,'d',1,1e12), C(lo,'d',-1e12,1e12),
     C(bandwidth,'d',1,64e6), C(if_bandwidth,'d',250000,64e6),
     C(alignment_bandwidth,'d',0,64e6), C(gain,'d',0,100), C(hackrf_vga,'d',0,62), C(hackrf_amp,'i',0,1),
@@ -53,6 +53,7 @@ static int assign(Settings *s,const Field *f,const char *v)
         if(!strcmp(f->key,"mode") && strcmp(v,"demo") && strcmp(v,"file") && strcmp(v,"b210") && strcmp(v,"hackrf") && strcmp(v,"pluto") && strcmp(v,"sdrplay")) return 0;
         if(!strcmp(f->key,"ref") && strcmp(v,"internal") && strcmp(v,"external") && strcmp(v,"gpsdo")) return 0;
         if(!strcmp(f->key,"antenna") && strcmp(v,"TX/RX") && strcmp(v,"RX2")) return 0;
+        if(!strcmp(f->key,"rsp2_antenna") && *v && !rsp2_antenna_valid(v)) return 0;
         strcpy(s->strings[f->slot],v); *(const char **)p=s->strings[f->slot]; return 1;
     }
     char *end; errno=0; double x=strtod(v,&end);
@@ -172,7 +173,7 @@ static int ask_rx_block(Settings *s,SettingsPromptFn prompt,void *opaque)
 {
     static const size_t sizes[]={2048,4096,8192,16384,32768,65536,131072,262144,524288,1048576};
     const size_t count=sizeof(sizes)/sizeof(*sizes);
-    const char *hardware=!strcmp(s->c.mode,"b210")?"B210":!strcmp(s->c.mode,"hackrf")?"HackRF":!strcmp(s->c.mode,"sdrplay")?"SDRplay RSP1B":"PlutoSDR";
+    const char *hardware=!strcmp(s->c.mode,"b210")?"B210":!strcmp(s->c.mode,"hackrf")?"HackRF":!strcmp(s->c.mode,"sdrplay")?"SDRplay":"PlutoSDR";
     size_t standard=settings_default_rx_block(s->c.mode);
     char details[2048],title[128],current[64]; size_t used=0;
     snprintf(current,sizeof(current),"%zu samples",s->c.rx_block);
@@ -258,7 +259,7 @@ choose_hardware:
     for(;;) {
         char hardware_details[640];
         snprintf(hardware_details,sizeof(hardware_details),
-            "1. B210 - %s\n2. HackRF - %s\n3. PlutoSDR - %s\n4. SDRplay RSP1B - %s\n"
+            "1. B210 - %s\n2. HackRF - %s\n3. PlutoSDR - %s\n4. SDRplay - %s\n"
             "Continuous RX guidance; actual rate depends on PC and connection.\n"
             "FM 6 MHz / NICAM needs >=14 MS/s AND >=14 MHz video IF.",
             settings_hardware_rate_hint(0),settings_hardware_rate_hint(1),
@@ -293,7 +294,7 @@ hardware_selected:;
     if(s->c.rate<settings_min_rate(mode) ||
        s->c.rate>(!strcmp(mode,"sdrplay")?9999999:!strcmp(mode,"hackrf")?20e6:!strcmp(mode,"b210")?61.44e6:64e6))
         s->c.rate=8e6;
-    s->c.bandwidth=s->c.rate-(s->c.rate<8e6?1e6:2e6);
+    if(strcmp(mode,"sdrplay")) s->c.bandwidth=s->c.rate-(s->c.rate<8e6?1e6:2e6);
     if((changed && !restored) || s->c.if_bandwidth>s->c.rate) s->c.if_bandwidth=s->c.bandwidth;
     s->c.alignment_bandwidth=3200000;
     for(;;) {
@@ -320,6 +321,7 @@ hardware_selected:;
             ADD("ref","Clock reference (internal, external, gpsdo)",0,0);
         } else if(!strcmp(mode,"pluto")) ADD("pluto_uri","Pluto URI (empty = USB)",0,0);
         else ADD("args","Soapy device selection (empty = automatic)",0,0);
+        if(!strcmp(mode,"sdrplay")) ADD("rsp2_antenna","RSP2 input (Antenna A, Antenna B, Hi-Z)",0,0);
         if(count>=0) ADD("audio_output","Audio output (speakers / sound card)",0,0);
 #undef ADD
         char details[4096],title[128]; size_t used=0;
@@ -355,7 +357,7 @@ hardware_selected:;
             double previous_rate=s->c.rate;
             if(!ask(s,prompt,opaque,key,items[i].label,items[i].min,items[i].max)) return 0;
             if(!strcmp(key,"rate") && s->c.rate!=previous_rate) {
-                s->c.bandwidth=s->c.rate-(s->c.rate<8e6?1e6:2e6);
+                s->c.bandwidth=!strcmp(mode,"sdrplay")?8e6:s->c.rate-(s->c.rate<8e6?1e6:2e6);
                 s->c.if_bandwidth=s->c.bandwidth;
             }
             if(!strcmp(mode,"hackrf") && !strcmp(key,"gain")) s->c.gain=8*round(s->c.gain/8);
